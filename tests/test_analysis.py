@@ -1,8 +1,8 @@
 from pathlib import Path
 
 import pytest
-from conftest import write_edf
 
+from conftest import write_edf
 from sleepstager.analysis import MIN_EPOCHS, analyse
 from sleepstager.epochs import RecordingError
 from sleepstager.stages import Stage
