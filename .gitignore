@@ -16,6 +16,7 @@ dist/
 
 # Datasets and trained models
 /data/
+/models/
 *.edf
 *.pt
 *.onnx
