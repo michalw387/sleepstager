@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: sleepstager
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sleepstager}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U sleepstager
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db:

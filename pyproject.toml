@@ -9,16 +9,22 @@ description = "Sleep stage detection from EEG recordings"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.20",
+    "fastapi>=0.168",
     "joblib>=1.6",
     "mne>=1.13",
     "numpy>=2.5",
+    "psycopg[binary]>=3.3",
     "pydantic>=2.14",
+    "pydantic-settings>=2.16",
     "scikit-learn>=1.10",
     "scipy>=1.18",
+    "sqlalchemy>=2.1",
+    "uvicorn>=0.58",
 ]
 
 [dependency-groups]
-dev = ["edfio>=0.4", "mypy>=2.5", "pytest>=9.2", "ruff>=0.17"]
+dev = ["edfio>=0.4", "httpx>=0.29", "mypy>=2.5", "pytest>=9.2", "ruff>=0.17"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -34,6 +40,7 @@ ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 100
+src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I", "UP", "RUF"]
