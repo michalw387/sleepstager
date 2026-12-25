@@ -85,6 +85,26 @@ def fetch_recordings() -> list[Recording]:
         return parse_checksums(response.read().decode())
 
 
+@dataclass(frozen=True)
+class Night:
+    """A downloaded recording."""
+
+    subject: int
+    night: int
+    psg: Path
+    hypnogram: Path
+
+
+def local_nights(directory: Path = DEFAULT_DIR) -> list[Night]:
+    """List the downloaded recordings that have both the signals and the annotations."""
+    nights = []
+    for psg in sorted(directory.glob("SC4*-PSG.edf")):
+        prefix = psg.name[:6]  # SC4ssN
+        for hypnogram in directory.glob(f"{prefix}*-Hypnogram.edf"):
+            nights.append(Night(int(prefix[3:5]), int(prefix[5]), psg, hypnogram))
+    return nights
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--subjects", type=int, default=20, help="number of subjects to download")

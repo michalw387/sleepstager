@@ -33,4 +33,4 @@ def score(expected: Labels, predicted: Labels) -> Scores:
 
 def format_scores(name: str, scores: Scores) -> str:
     stages = "  ".join(f"{stage.name} {f1:.2f}" for stage, f1 in scores.f1_by_stage.items())
-    return f"{name:<28} macro F1 {scores.macro_f1:.3f}  kappa {scores.kappa:.3f}  |  {stages}"
+    return f"{name:<30} macro F1 {scores.macro_f1:.3f}  kappa {scores.kappa:.3f}  |  {stages}"

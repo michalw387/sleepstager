@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from sleepstager.dataset import RemoteFile, download_file, parse_checksums
+from sleepstager.dataset import RemoteFile, download_file, local_nights, parse_checksums
 
 SHA = "a" * 64
 CONTENT = b"recording"
@@ -58,3 +58,12 @@ def test_corrupted_download_leaves_nothing_behind(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Checksum mismatch"):
         download_file(file, tmp_path / "out", url)
     assert list((tmp_path / "out").iterdir()) == []
+
+
+def test_only_complete_nights_are_listed(tmp_path: Path) -> None:
+    for name in ("SC4122E0-PSG.edf", "SC4122EV-Hypnogram.edf", "SC4131E0-PSG.edf"):
+        (tmp_path / name).touch()
+    (tmp_path / "SC4141E0-PSG.edf.part").touch()
+    nights = local_nights(tmp_path)
+    assert [(n.subject, n.night) for n in nights] == [(12, 2)]
+    assert nights[0].hypnogram.name == "SC4122EV-Hypnogram.edf"
