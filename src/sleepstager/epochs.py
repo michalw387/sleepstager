@@ -15,19 +15,47 @@ EPOCH_SECONDS = 30
 EPOCH_SAMPLES = SAMPLE_RATE * EPOCH_SECONDS
 UNSCORED = -1
 WAKE_MARGIN = 60  # epochs, i.e. 30 minutes
+MAX_HOURS = 48  # keeps memory use bounded
 
 type Signal = NDArray[np.float32]
 type Labels = NDArray[np.int8]
 
 
+class RecordingError(ValueError):
+    """The recording cannot be analysed. The message is safe to show to the user."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(code, message)
+        self.code = code
+        self.message = message
+
+    def __str__(self) -> str:
+        return self.message
+
+
 def load_epochs(path: Path) -> Signal:
     """Read the EEG channel in microvolts, shaped (epochs, samples)."""
-    raw = mne.io.read_raw_edf(path, include=[CHANNEL], verbose="error")
+    try:
+        raw = mne.io.read_raw_edf(path, include=[CHANNEL], verbose="error")
+    except Exception as error:  # a damaged header makes MNE fail in many different ways
+        raise RecordingError("invalid_file", "The file is not a valid EDF recording") from error
     if CHANNEL not in raw.ch_names:
-        raise ValueError(f"Channel {CHANNEL!r} not found in {path.name}")
-    if raw.info["sfreq"] != SAMPLE_RATE:
-        raise ValueError(f"Expected {SAMPLE_RATE} Hz, got {raw.info['sfreq']} Hz in {path.name}")
-    return split_epochs(raw.get_data()[0] * 1e6)
+        raise RecordingError("missing_channel", f"The recording has no {CHANNEL!r} channel")
+    rate = raw.info["sfreq"]
+    if rate != SAMPLE_RATE:
+        raise RecordingError(
+            "unsupported_sample_rate",
+            f"The {CHANNEL!r} channel must be sampled at {SAMPLE_RATE} Hz, not {rate:g} Hz",
+        )
+    if raw.n_times > MAX_HOURS * 3600 * SAMPLE_RATE:
+        raise RecordingError("too_long", f"The recording is longer than {MAX_HOURS} hours")
+    try:
+        signal = raw.get_data()[0] * 1e6
+    except Exception as error:
+        raise RecordingError("invalid_file", "The EEG signal cannot be read") from error
+    if not np.isfinite(signal).all():
+        raise RecordingError("invalid_file", "The EEG signal contains invalid values")
+    return split_epochs(signal)
 
 
 def split_epochs(signal: NDArray[np.floating]) -> Signal:

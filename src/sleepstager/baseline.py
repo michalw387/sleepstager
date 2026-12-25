@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import HistGradientBoostingClassifier
 
+from sleepstager.analysis import save_model
 from sleepstager.dataset import DEFAULT_DIR, Night, local_nights
 from sleepstager.epochs import UNSCORED, Labels, load_epochs, load_labels, sleep_window
 from sleepstager.evaluation import format_scores, score
@@ -48,6 +49,7 @@ def stack(nights: Sequence[NightFeatures]) -> tuple[NDArray[np.float64], Labels]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
+    parser.add_argument("--save", type=Path, help="where to save the trained model")
     args = parser.parse_args()
 
     # Test subjects are not even loaded here.
@@ -62,9 +64,10 @@ def main() -> None:
     features, labels = stack([night.trimmed() for night in train])
     print(f"train: {len(train)} nights, {len(labels)} epochs; validation: {len(validation)} nights")
 
+    baseline = HistGradientBoostingClassifier(class_weight="balanced", random_state=0)
     models = {
         "most frequent": DummyClassifier(strategy="most_frequent"),
-        "band powers": HistGradientBoostingClassifier(class_weight="balanced", random_state=0),
+        "band powers": baseline,
     }
     evaluation_sets = {
         "sleep period": stack([night.trimmed() for night in validation]),
@@ -78,7 +81,11 @@ def main() -> None:
     print("\nband powers, sleep period, by night:")
     for night in validation:
         x, y = stack([night.trimmed()])
-        print(format_scores(f"subject {night.subject}", score(y, model.predict(x))))
+        print(format_scores(f"subject {night.subject}", score(y, baseline.predict(x))))
+
+    if args.save:
+        save_model(baseline, args.save)
+        print(f"\nsaved to {args.save}")
 
 
 if __name__ == "__main__":
