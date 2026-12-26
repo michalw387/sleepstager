@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Confidence, Hypnogram, TimeAxis } from './Hypnogram'
 import { agreement, formatDuration, formatPercent, nightRange, type Range } from './night'
 import { STAGES, stageName } from './stages'
@@ -9,8 +9,11 @@ const SMOOTHING_SECONDS = 5 * 60
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
-  useEffect(() => {
-    if (!ref.current || typeof ResizeObserver === 'undefined') return
+  useLayoutEffect(() => {
+    if (!ref.current) return
+    // The observer reports only with the next frame, which a tab in the background never gets.
+    setWidth((current) => ref.current?.clientWidth || current)
+    if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)))
     observer.observe(ref.current)
     return () => observer.disconnect()
