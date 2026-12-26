@@ -1,7 +1,9 @@
 """HTTP API: accept recordings, report progress and results."""
 
 import csv
+import errno
 import io
+import logging
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -21,6 +23,8 @@ from sleepstager.database import Job, Status, connect
 from sleepstager.jobs import count_queued, delete_job
 from sleepstager.settings import Settings
 from sleepstager.storage import sample_nights, upload_path
+
+log = logging.getLogger(__name__)
 
 UPLOAD_BODY = {
     "requestBody": {
@@ -142,8 +146,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             await save_body(request, path, settings.max_upload_bytes)
             return await run_in_threadpool(add, session, job, response)
-        except BaseException:  # also when the client disconnects
+        except BaseException as error:  # also when the client disconnects
             path.unlink(missing_ok=True)
+            if isinstance(error, OSError) and error.errno == errno.ENOSPC:
+                log.error("no space left for uploads")
+                raise HTTPException(
+                    507, "The server has no space left for the recording"
+                ) from error
             raise
 
     @app.get("/api/samples")

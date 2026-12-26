@@ -1,4 +1,5 @@
 import asyncio
+import errno
 from collections.abc import Iterator, MutableMapping
 from pathlib import Path
 from typing import Any
@@ -9,8 +10,10 @@ from edfio import Edf, EdfAnnotation, EdfSignal
 from fastapi.testclient import TestClient
 from numpy import zeros
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.requests import Request
 
 from conftest import write_edf
+from sleepstager import api
 from sleepstager.api import create_app
 from sleepstager.jobs import count_queued
 from sleepstager.settings import Settings
@@ -146,3 +149,17 @@ def test_health(client: TestClient, settings: Settings) -> None:
     assert client.get("/health").json() == {"status": "ok"}
     settings.database_url = "postgresql+psycopg://nobody@127.0.0.1:1/none"
     assert TestClient(create_app(settings)).get("/health").status_code == 503
+
+
+def test_full_disk_is_explained(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail(request: Request, path: Path, limit: int) -> None:
+        path.write_bytes(b"the part that still fitted")
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(api, "save_body", fail)
+    response = client.post("/api/analyses", content=b"recording")
+    assert response.status_code == 507
+    assert response.json() == {"detail": "The server has no space left for the recording"}
+    assert list(settings.upload_dir.iterdir()) == []
