@@ -1,0 +1,315 @@
+:root {
+  color-scheme: light;
+  --paper: #f1f5f9;
+  --sheet: #ffffff;
+  --ink: #14205e;
+  --soft: #53607f;
+  --line: #cfd8e6;
+  --action: #2559b0;
+  --wake: #b86e00;
+  --rem: #d13b7a;
+  --n1: #4a90dd;
+  --n2: #2559b0;
+  --n3: #14205e;
+  --side: max(1.25rem, calc((100vw - 72rem) / 2));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem / 1.55 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+}
+
+header,
+main,
+footer {
+  padding-inline: var(--side);
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.25rem;
+}
+
+h1 {
+  max-width: 26ch;
+  margin: 1.5rem 0 0.75rem;
+  font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);
+  font-weight: 750;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+h3 {
+  margin: 1.25rem 0 0.35rem;
+  font-size: 1rem;
+}
+
+p {
+  max-width: 62ch;
+  margin: 0 0 0.75rem;
+}
+
+a {
+  color: var(--action);
+  text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--rem);
+  outline-offset: 2px;
+}
+
+.lead {
+  font-size: 1.2rem;
+}
+
+.note {
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin: 1.25rem 0 0.75rem;
+}
+
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button,
+.upload {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border: 1.5px solid var(--action);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--action);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--sheet);
+}
+
+button[aria-pressed='true'],
+.upload {
+  background: var(--action);
+  color: #fff;
+}
+
+.upload:hover {
+  background: var(--action);
+}
+
+.upload {
+  position: relative;
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.upload:focus-within {
+  outline: 3px solid var(--rem);
+  outline-offset: 2px;
+}
+
+.message {
+  margin: 1.5rem 0;
+  font-size: 1.15rem;
+}
+
+.error {
+  padding-left: 0.9rem;
+  border-left: 4px solid var(--rem);
+}
+
+.busy::after {
+  content: '...';
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--action);
+}
+
+/* The recording is the page's centrepiece: a sheet as wide as the window. */
+.charts {
+  margin: 0.75rem calc(-1 * var(--side)) 3rem;
+  padding: 1.25rem var(--side) 1rem;
+  background: var(--sheet);
+  border-block: 1px solid var(--line);
+}
+
+.readout {
+  min-height: 3.1em;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 48rem) {
+  .readout {
+    min-height: 1.55em;
+  }
+}
+
+.plot {
+  display: block;
+  touch-action: pan-y;
+}
+
+.plot text {
+  fill: var(--soft);
+  font-size: 0.875rem;
+}
+
+.row {
+  stroke: var(--line);
+}
+
+.step,
+.tick {
+  stroke: #94a1bb;
+}
+
+.cursor {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.confidence {
+  fill: none;
+  stroke: var(--action);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.stage-WAKE {
+  fill: var(--wake);
+}
+.stage-REM {
+  fill: var(--rem);
+}
+.stage-N1 {
+  fill: var(--n1);
+}
+.stage-N2 {
+  fill: var(--n2);
+}
+.stage-N3 {
+  fill: var(--n3);
+}
+
+/* The slider lines up with the plots, which leave 48px for the row names. */
+.charts input[type='range'] {
+  display: block;
+  width: calc(100% - 48px);
+  height: 2.5rem;
+  margin: 0 0 0.5rem 48px;
+  accent-color: var(--action);
+}
+
+.numbers {
+  display: grid;
+  gap: 1.5rem 4rem;
+}
+
+@media (min-width: 56rem) {
+  .numbers {
+    grid-template-columns: 1fr 1.2fr;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+}
+
+td,
+thead th {
+  padding-left: 1rem;
+  white-space: nowrap;
+}
+
+tbody th {
+  font-weight: 400;
+  text-align: left;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.5em;
+}
+
+.swatch-REM {
+  background: var(--rem);
+}
+.swatch-N1 {
+  background: var(--n1);
+}
+.swatch-N2 {
+  background: var(--n2);
+}
+.swatch-N3 {
+  background: var(--n3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin: 2rem 0 0;
+}
+
+footer {
+  margin-top: 4rem;
+  padding-block: 1.5rem 2rem;
+  border-top: 1px solid var(--line);
+}
