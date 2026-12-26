@@ -1,8 +1,13 @@
 import hashlib
+from email.message import Message
 from pathlib import Path
+from typing import Any
+from urllib.error import HTTPError
+from urllib.request import urlopen
 
 import pytest
 
+from sleepstager import dataset
 from sleepstager.dataset import RemoteFile, download_file, local_nights, parse_checksums
 
 SHA = "a" * 64
@@ -58,6 +63,36 @@ def test_corrupted_download_leaves_nothing_behind(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Checksum mismatch"):
         download_file(file, tmp_path / "out", url)
     assert list((tmp_path / "out").iterdir()) == []
+
+
+def fail_first(monkeypatch: pytest.MonkeyPatch, failures: int, status: int) -> list[str]:
+    """Make the first requests end with an error. Return the list of requested addresses."""
+    requests: list[str] = []
+
+    def flaky(url: str, timeout: float) -> Any:
+        requests.append(url)
+        if len(requests) <= failures:
+            raise HTTPError(url, status, "error", Message(), None)
+        return urlopen(url, timeout=timeout)
+
+    monkeypatch.setattr(dataset, "urlopen", flaky)
+    monkeypatch.setattr(dataset, "RETRY_SECONDS", 0)
+    return requests
+
+
+def test_server_errors_are_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    requests = fail_first(monkeypatch, 2, 502)
+    file, url = serve(tmp_path, hashlib.sha256(CONTENT).hexdigest())
+    assert download_file(file, tmp_path / "out", url).read_bytes() == CONTENT
+    assert len(requests) == 3
+
+
+def test_missing_file_is_not_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    requests = fail_first(monkeypatch, 1, 404)
+    file, url = serve(tmp_path, SHA)
+    with pytest.raises(HTTPError):
+        download_file(file, tmp_path / "out", url)
+    assert len(requests) == 1
 
 
 def test_only_complete_nights_are_listed(tmp_path: Path) -> None:

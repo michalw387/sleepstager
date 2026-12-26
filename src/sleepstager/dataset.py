@@ -4,15 +4,19 @@ import argparse
 import hashlib
 import re
 import shutil
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 BASE_URL = "https://physionet.org/files/sleep-edfx/1.0.0"
 DEFAULT_DIR = Path("data/sleep-edf")
 TIMEOUT_SECONDS = 60
 PARALLEL_DOWNLOADS = 3
+ATTEMPTS = 6
+RETRY_SECONDS = 5  # longer after every failure
 
 # SC4ssNxx: ss is the subject, N the night. The last two characters differ between
 # the signal file and its annotations, so files are paired by subject and night.
@@ -62,6 +66,20 @@ def sha256_of(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def save_url(url: str, path: Path) -> None:
+    """Save a file, trying again when the server is overloaded or the connection breaks."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            with urlopen(url, timeout=TIMEOUT_SECONDS) as response, path.open("wb") as out:
+                shutil.copyfileobj(response, out)
+            return
+        except (URLError, ConnectionError, TimeoutError) as error:
+            permanent = isinstance(error, HTTPError) and error.code < 500
+            if permanent or attempt == ATTEMPTS:
+                raise
+            time.sleep(RETRY_SECONDS * attempt)
+
+
 def download_file(file: RemoteFile, directory: Path, base_url: str = BASE_URL) -> Path:
     """Download a file unless a correct copy exists. A broken download never gets the final name."""
     target = directory / file.name
@@ -69,11 +87,7 @@ def download_file(file: RemoteFile, directory: Path, base_url: str = BASE_URL) -
         return target
     directory.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
-    with (
-        urlopen(f"{base_url}/{file.path}", timeout=TIMEOUT_SECONDS) as response,
-        partial.open("wb") as out,
-    ):
-        shutil.copyfileobj(response, out)
+    save_url(f"{base_url}/{file.path}", partial)
     if sha256_of(partial) != file.sha256:
         partial.unlink()
         raise ValueError(f"Checksum mismatch: {file.name}")
