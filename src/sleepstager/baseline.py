@@ -14,9 +14,11 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sleepstager.analysis import save_model
 from sleepstager.dataset import DEFAULT_DIR, Night, local_nights
 from sleepstager.epochs import UNSCORED, Labels, load_epochs, load_labels, sleep_window
-from sleepstager.evaluation import format_scores, score
+from sleepstager.evaluation import NightPrediction, evaluate, format_report, save_report
 from sleepstager.features import band_powers
 from sleepstager.splits import Split, split_of
+
+DEFAULT_RESULTS = Path("results/validation.json")
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     parser.add_argument("--save", type=Path, help="where to save the trained model")
+    parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
     args = parser.parse_args()
 
     # Test subjects are not even loaded here.
@@ -69,23 +72,17 @@ def main() -> None:
         "most frequent": DummyClassifier(strategy="most_frequent"),
         "band powers": baseline,
     }
-    evaluation_sets = {
-        "sleep period": stack([night.trimmed() for night in validation]),
-        "full recording": stack(validation),
-    }
-    for model_name, model in models.items():
+    for name, model in models.items():
         model.fit(features, labels)
-        for set_name, (x, y) in evaluation_sets.items():
-            print(format_scores(f"{model_name}, {set_name}", score(y, model.predict(x))))
-
-    print("\nband powers, sleep period, by night:")
-    for night in validation:
-        x, y = stack([night.trimmed()])
-        print(format_scores(f"subject {night.subject}", score(y, baseline.predict(x))))
+        report = evaluate(
+            [NightPrediction(n.subject, n.labels, model.predict(n.features)) for n in validation]
+        )
+        print(format_report(name, report))
+        save_report(args.results, name, report)
 
     if args.save:
         save_model(baseline, args.save)
-        print(f"\nsaved to {args.save}")
+        print(f"saved to {args.save}")
 
 
 if __name__ == "__main__":
