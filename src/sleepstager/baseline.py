@@ -8,10 +8,10 @@ from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
+from sklearn.base import clone
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-from sleepstager.analysis import save_model
 from sleepstager.dataset import DEFAULT_DIR, Night, local_nights
 from sleepstager.epochs import UNSCORED, Labels, load_epochs, load_labels, sleep_window
 from sleepstager.evaluation import (
@@ -55,7 +55,6 @@ def stack(nights: Sequence[NightFeatures]) -> tuple[NDArray[np.float64], Labels]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
-    parser.add_argument("--save", type=Path, help="where to save the trained model")
     parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
     args = parser.parse_args()
 
@@ -68,25 +67,22 @@ def main() -> None:
     if not train or not validation:
         parser.error(f"not enough recordings in {args.dir}, download them first")
 
-    features, labels = stack([night.trimmed() for night in train])
-    print(f"train: {len(train)} nights, {len(labels)} epochs; validation: {len(validation)} nights")
+    print(f"train: {len(train)} nights, validation: {len(validation)} nights")
 
-    baseline = HistGradientBoostingClassifier(class_weight="balanced", random_state=0)
+    trimmed = stack([night.trimmed() for night in train])
+    boosting = HistGradientBoostingClassifier(class_weight="balanced", random_state=0)
     models = {
-        "most frequent": DummyClassifier(strategy="most_frequent"),
-        "band powers": baseline,
+        "most frequent": DummyClassifier(strategy="most_frequent").fit(*trimmed),
+        "band powers": boosting.fit(*trimmed),
+        # Trained on daytime wake too, like some of the networks, for a fair comparison.
+        "band powers, whole day": clone(boosting).fit(*stack(train)),
     }
     for name, model in models.items():
-        model.fit(features, labels)
         report = evaluate(
             [NightPrediction(n.subject, n.labels, model.predict(n.features)) for n in validation]
         )
         print(format_report(name, report))
         save_report(args.results, name, report)
-
-    if args.save:
-        save_model(baseline, args.save)
-        print(f"saved to {args.save}")
 
 
 if __name__ == "__main__":

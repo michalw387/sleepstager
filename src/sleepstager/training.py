@@ -103,6 +103,10 @@ def stage_weights(labels: Labels, balance: float) -> Tensor:
     return torch.tensor(weights / weights.mean(), dtype=torch.float32)
 
 
+def build(config: Config) -> SleepNet:
+    return SleepNet(config.channels, config.context, config.dropout)
+
+
 def train(nights: Sequence[NightSignal], config: Config, device: str, seed: int = 0) -> SleepNet:
     """Train for a fixed number of rounds and return the last weights.
 
@@ -118,7 +122,7 @@ def train(nights: Sequence[NightSignal], config: Config, device: str, seed: int 
     labels = torch.from_numpy(all_labels).long().to(device)
     lengths = [len(n.labels) for n in trimmed]
 
-    model = SleepNet(config.channels, config.context, config.dropout).to(device)
+    model = build(config).to(device)
     loss_function = nn.CrossEntropyLoss(
         stage_weights(all_labels, config.balance).to(device), ignore_index=UNSCORED
     )

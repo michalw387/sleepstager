@@ -2,19 +2,20 @@
 
 from pathlib import Path
 
-import joblib
+import numpy as np
+import onnxruntime
+from numpy.typing import NDArray
 from pydantic import BaseModel
-from sklearn.ensemble import HistGradientBoostingClassifier
 
 from sleepstager.epochs import (
     EPOCH_SECONDS,
     UNSCORED,
     Labels,
     RecordingError,
+    Signal,
     load_epochs,
     load_labels,
 )
-from sleepstager.features import band_powers
 from sleepstager.stages import Stage
 from sleepstager.summary import Summary, summarise
 
@@ -30,9 +31,16 @@ class Analysis(BaseModel):
     expert_summary: Summary | None = None
 
 
-def save_model(model: HistGradientBoostingClassifier, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, path)
+def stage_probabilities(epochs: Signal, model_path: Path) -> NDArray[np.float32]:
+    """Run the ONNX model on a full recording. One row per epoch, one column per stage."""
+    options = onnxruntime.SessionOptions()
+    # Memory reserved for later runs is wasted here, there is only one. Without it a 48-hour
+    # recording needs 0.7 GB instead of 1.1 GB, which would be over the limit of the worker.
+    options.enable_cpu_mem_arena = False
+    options.enable_mem_pattern = False
+    session = onnxruntime.InferenceSession(model_path, options, providers=["CPUExecutionProvider"])
+    probabilities: NDArray[np.float32] = session.run(None, {"signal": epochs})[0]
+    return probabilities
 
 
 def fill_unscored(labels: Labels) -> list[Stage]:
@@ -53,10 +61,8 @@ def analyse(recording: Path, model_path: Path, hypnogram: Path | None = None) ->
         minutes = MIN_EPOCHS * EPOCH_SECONDS // 60
         raise RecordingError("too_short", f"The recording must be at least {minutes} minutes long")
 
-    # Loading a joblib file can run code, so the path must only come from our configuration.
-    model: HistGradientBoostingClassifier = joblib.load(model_path)
-    probabilities = model.predict_proba(band_powers(epochs))
-    stages = [Stage(label) for label in model.classes_[probabilities.argmax(axis=1)]]
+    probabilities = stage_probabilities(epochs, model_path)
+    stages = [Stage(label) for label in probabilities.argmax(axis=1)]
 
     expert = expert_summary = None
     if hypnogram is not None:

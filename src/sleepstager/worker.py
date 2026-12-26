@@ -97,7 +97,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # how Docker stops a container
     settings = Settings()
     if not settings.model_path.exists():
-        sys.exit(f"No model at {settings.model_path}, train it with sleepstager.baseline --save")
+        sys.exit(f"No model at {settings.model_path}, see the README")
     sessions = sessionmaker(connect(settings.database_url))
     log.info("worker started")
     next_cleanup = 0.0

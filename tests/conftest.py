@@ -7,17 +7,15 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from edfio import Edf, EdfSignal
-from sklearn.ensemble import HistGradientBoostingClassifier
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
-from sleepstager.analysis import save_model
 from sleepstager.database import connect
 from sleepstager.epochs import CHANNEL, EPOCH_SAMPLES, SAMPLE_RATE
-from sleepstager.features import FEATURE_NAMES
+from sleepstager.export import export
+from sleepstager.network import SleepNet
 from sleepstager.settings import Settings
-from sleepstager.stages import Stage
 
 
 def write_edf(
@@ -32,12 +30,9 @@ def write_edf(
 
 @pytest.fixture(scope="session")
 def model_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A model trained on random numbers: enough to run the application, not to stage sleep."""
-    rng = np.random.default_rng(0)
-    features = rng.normal(size=(200, len(FEATURE_NAMES)))
-    model = HistGradientBoostingClassifier(max_iter=5).fit(features, np.arange(200) % len(Stage))
-    path = tmp_path_factory.mktemp("model") / "model.joblib"
-    save_model(model, path)
+    """An untrained network: enough to run the application, not to stage sleep."""
+    path = tmp_path_factory.mktemp("model") / "model.onnx"
+    export(SleepNet(channels=2, context=4), path)
     return path
 
 
