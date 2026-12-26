@@ -30,6 +30,12 @@ UPLOAD_BODY = {
 }
 
 
+class SampleResponse(BaseModel):
+    name: str
+    subject: int
+    night: int
+
+
 class JobError(BaseModel):
     code: str
     message: str
@@ -42,6 +48,13 @@ class JobResponse(BaseModel):
     created_at: datetime
     error: JobError | None
     result: Analysis | None
+
+
+def list_samples(directory: Path) -> list[SampleResponse]:
+    return [
+        SampleResponse(name=name, subject=night.subject, night=night.night)
+        for name, night in sample_nights(directory).items()
+    ]
 
 
 def to_response(job: Job) -> JobResponse:
@@ -132,6 +145,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except BaseException:  # also when the client disconnects
             path.unlink(missing_ok=True)
             raise
+
+    @app.get("/api/samples")
+    def samples() -> list[SampleResponse]:
+        return list_samples(settings.samples_dir)
 
     @app.post("/api/analyses/sample/{name}", status_code=202)
     def analyse_sample(name: str, response: Response, session: Db) -> JobResponse:

@@ -1,10 +1,11 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from conftest import write_edf
-from sleepstager.analysis import MIN_EPOCHS, analyse
-from sleepstager.epochs import RecordingError
+from sleepstager.analysis import MIN_EPOCHS, analyse, fill_unscored
+from sleepstager.epochs import UNSCORED, RecordingError
 from sleepstager.stages import Stage
 
 
@@ -49,3 +50,8 @@ def test_short_recording_is_rejected(tmp_path: Path, model_path: Path) -> None:
     with pytest.raises(RecordingError) as error:
         analyse(write_edf(tmp_path / "a.edf", epochs=MIN_EPOCHS - 1), model_path)
     assert error.value.code == "too_short"
+
+
+def test_unscored_epochs_continue_the_previous_stage() -> None:
+    labels = np.array([UNSCORED, Stage.N2, UNSCORED, Stage.REM], dtype=np.int8)
+    assert fill_unscored(labels) == [Stage.WAKE, Stage.N2, Stage.N2, Stage.REM]

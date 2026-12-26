@@ -72,10 +72,13 @@ def test_sample_is_compared_with_the_expert(
         Edf([EdfSignal(zeros(1800), 1)], annotations=annotations).write(
             settings.samples_dir / f"{name}-Hypnogram.edf"
         )
+    assert client.get("/api/samples").json() == [{"name": "SC4061", "subject": 6, "night": 1}]
     assert client.post("/api/analyses/sample/SC4001").status_code == 404  # a training subject
     url = client.post("/api/analyses/sample/SC4061").headers["Location"]
     run_once(sessions, settings)
-    assert client.get(url).json()["result"]["expert"] == ["WAKE"] * 30 + ["N2"] * 30
+    result = client.get(url).json()["result"]
+    assert result["expert"] == ["WAKE"] * 30 + ["N2"] * 30
+    assert result["expert_summary"]["total_sleep_minutes"] == 15
     assert (settings.samples_dir / "SC4061E0-PSG.edf").exists()
 
 
