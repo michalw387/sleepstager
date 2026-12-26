@@ -56,3 +56,7 @@ cd frontend && npm ci && npm run dev
 The recordings come from [Sleep-EDF Expanded](https://physionet.org/content/sleep-edfx/1.0.0/) on
 PhysioNet, available under the
 [Open Data Commons Attribution License v1.0](https://opendatacommons.org/licenses/by/1-0/).
+
+## License
+
+The code is available under the [MIT License](LICENSE). The recordings have their own license, given above.
