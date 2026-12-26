@@ -137,7 +137,7 @@ export function Result({ analysis }: { analysis: Analysis }) {
           )}
           <p>
             Sleep efficiency is the time asleep between falling asleep and the last awakening. The
-            model tends to report more awakenings than an expert would, so treat their number as an
+            model tends to miss short awakenings that an expert would mark, so treat their number as an
             estimate.
           </p>
         </div>
