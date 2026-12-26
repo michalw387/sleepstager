@@ -36,7 +36,6 @@ services:
   migrate:
     <<: *app
     build: .
-    pull_policy: build
     command: alembic upgrade head
     restart: on-failure
     depends_on:
