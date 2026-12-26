@@ -62,6 +62,9 @@ def test_network_learns_an_obvious_difference(context: int) -> None:
         batch=4 if context else 32,
         margin=None,
         gain=0.2,
+        # In a network this small dropout distorts the averages kept by batch normalisation,
+        # and once in a while the trained network then gives every epoch the same stage.
+        dropout=0,
         rounds=8,
         learning_rate=1e-2,
     )
