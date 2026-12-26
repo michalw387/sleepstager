@@ -57,6 +57,14 @@ The recordings come from [Sleep-EDF Expanded](https://physionet.org/content/slee
 PhysioNet, available under the
 [Open Data Commons Attribution License v1.0](https://opendatacommons.org/licenses/by/1-0/).
 
+- B. Kemp, A. H. Zwinderman, B. Tuk, H. A. C. Kamphuisen, J. J. L. Oberyé. Analysis of a
+  sleep-dependent neuronal feedback loop: the slow-wave microcontinuity of the EEG.
+  *IEEE-BME* 47(9):1185-1194 (2000). https://ieeexplore.ieee.org/document/867928/
+- T. Pollard, B. E. Moody, L. Lehman, B. Gow, C. Fernandes, C. Xie, A. Johnson, R. G. Mark, T. Heldt.
+  PhysioNet as a global platform for biomedical research. *Nature Health* (2026).
+  https://doi.org/10.1038/s44360-026-00096-z
+- Dataset: https://doi.org/10.13026/C2X676
+
 ## License
 
 The code is available under the [MIT License](LICENSE). The recordings have their own license, given above.
