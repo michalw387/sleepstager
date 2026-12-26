@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from sleepstager.splits import Split, split_of
-from sleepstager.storage import SAMPLES, sample_nights
+from sleepstager.splits import SAMPLES, Split, split_of
+from sleepstager.storage import sample_nights
 
 
 def test_only_chosen_nights_are_samples(tmp_path: Path) -> None:

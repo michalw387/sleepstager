@@ -12,6 +12,10 @@ from enum import StrEnum
 VALIDATION_SUBJECTS = frozenset({6, 13, 14, 25, 31, 38, 47, 54, 59, 72, 77})
 TEST_SUBJECTS = frozenset({3, 10, 16, 24, 30, 37, 44, 51, 58, 64, 75})
 
+# One night of five validation subjects, from the easiest for the model to the hardest one.
+# Training subjects would look too good, because the model has learned them.
+SAMPLES = ("SC4061", "SC4131", "SC4311", "SC4471", "SC4721")
+
 
 class Split(StrEnum):
     TRAIN = "train"

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 from alembic import command
 from alembic.config import Config
 from edfio import Edf, EdfSignal
@@ -16,6 +17,9 @@ from sleepstager.epochs import CHANNEL, EPOCH_SAMPLES, SAMPLE_RATE
 from sleepstager.export import export
 from sleepstager.network import SleepNet
 from sleepstager.settings import Settings
+
+# With a thread for every core the small test networks crawl when the computer is busy.
+torch.set_num_threads(4)
 
 
 def write_edf(

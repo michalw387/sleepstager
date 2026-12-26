@@ -11,6 +11,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
+from sleepstager.splits import SAMPLES
+
 BASE_URL = "https://physionet.org/files/sleep-edfx/1.0.0"
 DEFAULT_DIR = Path("data/sleep-edf")
 TIMEOUT_SECONDS = 60
@@ -121,13 +123,20 @@ def local_nights(directory: Path = DEFAULT_DIR) -> list[Night]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--subjects", type=int, default=20, help="number of subjects to download")
+    parser.add_argument("--subjects", type=int, help="number of subjects, all by default")
+    parser.add_argument(
+        "--samples", action="store_true", help="download only the samples shown in the application"
+    )
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     args = parser.parse_args()
 
     recordings = fetch_recordings()
-    chosen = set(sorted({r.subject for r in recordings})[: args.subjects])
-    files = [f for r in recordings if r.subject in chosen for f in (r.psg, r.hypnogram)]
+    if args.samples:
+        recordings = [r for r in recordings if r.psg.name[:6] in SAMPLES]
+    else:
+        chosen = sorted({r.subject for r in recordings})[: args.subjects]
+        recordings = [r for r in recordings if r.subject in chosen]
+    files = [f for r in recordings for f in (r.psg, r.hypnogram)]
     with ThreadPoolExecutor(PARALLEL_DOWNLOADS) as pool:
         for done, path in enumerate(pool.map(lambda f: download_file(f, args.dir), files), 1):
             print(f"[{done}/{len(files)}] {path.name}", flush=True)

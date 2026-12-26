@@ -6,10 +6,7 @@ from pathlib import Path
 from uuid import UUID
 
 from sleepstager.dataset import Night, local_nights
-
-# One night of five validation subjects, from the easiest for the model to the hardest one.
-# Training subjects would look too good, because the model has learned them.
-SAMPLES = ("SC4061", "SC4131", "SC4311", "SC4471", "SC4721")
+from sleepstager.splits import SAMPLES
 
 
 def upload_path(directory: Path, job_id: UUID) -> Path:
