@@ -10,23 +10,37 @@ A web app that detects sleep stages from overnight EEG recordings. Work in progr
 
 This is an educational project, not a medical device.
 
+## Results
+
+Scores on full recordings, 22 nights of 11 people the models had never seen. This test set was used
+once, after choosing the model:
+
+| Model | Macro F1 | Kappa | Awakenings off by |
+|---|---|---|---|
+| Band powers with gradient boosting | 0.56 | 0.59 | 35 per night |
+| Convolutional network with context | 0.79 | 0.84 | 9 per night |
+
+The network reads the raw signal and the epochs around the one it stages. All ten networks that
+were compared on the validation set are in [results/validation.json](results/validation.json),
+the final scores in [results/test.json](results/test.json).
+
 ## Run the full version
 
-The demo shows results calculated in advance. To analyse your own recordings you need Docker, and
-Python 3.14 to train the model.
+The demo shows results calculated in advance. To analyse your own recordings you need Docker. The
+trained model is in the repository.
+
+```bash
+mkdir -p data/sleep-edf
+docker compose up -d --wait
+```
+
+Then open http://localhost:8080. The sample nights (240 MB) are optional and need Python 3.14:
 
 ```bash
 python3.14 -m venv .venv
 .venv/bin/pip install -e . --constraint constraints.txt
-
-# Download the recordings of 20 people (1.9 GB) and train the model
-.venv/bin/python -m sleepstager.dataset
-.venv/bin/python -m sleepstager.baseline --save models/baseline.joblib
-
-docker compose up -d --wait
+.venv/bin/python -m sleepstager.dataset --samples
 ```
-
-Then open http://localhost:8080.
 
 On a server, set these in `.env` before the first start. Caddy gets the HTTPS certificate by itself.
 
@@ -49,6 +63,19 @@ docker compose up -d --wait db
 .venv/bin/python -m sleepstager.worker
 .venv/bin/uvicorn --factory sleepstager.api:create_app
 cd frontend && npm ci && npm run dev
+```
+
+### Train the models
+
+This needs all the recordings (7 GB). The chosen network trains in about 6 minutes on a laptop
+RTX 4060.
+
+```bash
+.venv/bin/pip install -e . --group train --constraint constraints.txt
+.venv/bin/python -m sleepstager.dataset
+.venv/bin/python -m sleepstager.baseline
+.venv/bin/python -m sleepstager.training context-5
+.venv/bin/python -m sleepstager.export context-5
 ```
 
 ## Data

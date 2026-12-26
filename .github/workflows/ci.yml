@@ -68,12 +68,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      # Everything except the worker, which needs a trained model.
-      - run: docker compose up -d --wait web
+      - run: docker compose up -d --wait
       - name: The page and the API respond
         run: |
           curl --fail --silent --show-error http://127.0.0.1:8080/ | grep --quiet sleepstager
           curl --fail --silent --show-error http://127.0.0.1:8080/health
+      - name: The worker takes a file from the queue and rejects it
+        run: |
+          id=$(echo 'not a recording' | curl --fail --silent --show-error --data-binary @- \
+            http://127.0.0.1:8080/api/analyses | jq --raw-output .id)
+          for i in $(seq 30); do
+            code=$(curl --silent http://127.0.0.1:8080/api/analyses/$id | jq --raw-output .error.code)
+            test "$code" = invalid_file && exit 0
+            sleep 1
+          done
+          exit 1
       - name: Too many analyses from one address are refused
         run: |
           for i in $(seq 11); do
