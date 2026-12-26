@@ -147,7 +147,7 @@ cd frontend && npm ci && npm run dev
 ### Train the models
 
 This needs all the recordings (7 GB). The chosen network trains in about 6 minutes on a laptop
-RTX 4060.
+RTX 4060, with slightly different scores every time.
 
 ```bash
 .venv/bin/pip install -e . --group train --constraint constraints.txt
