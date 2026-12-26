@@ -35,7 +35,7 @@ def stage_probabilities(epochs: Signal, model_path: Path) -> NDArray[np.float32]
     """Run the ONNX model on a full recording. One row per epoch, one column per stage."""
     options = onnxruntime.SessionOptions()
     # Memory reserved for later runs is wasted here, there is only one. Without it a 48-hour
-    # recording needs 0.7 GB instead of 1.1 GB, which would be over the limit of the worker.
+    # recording needs half a gigabyte less.
     options.enable_cpu_mem_arena = False
     options.enable_mem_pattern = False
     session = onnxruntime.InferenceSession(model_path, options, providers=["CPUExecutionProvider"])

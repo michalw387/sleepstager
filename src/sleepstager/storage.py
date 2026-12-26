@@ -6,7 +6,10 @@ from pathlib import Path
 from uuid import UUID
 
 from sleepstager.dataset import Night, local_nights
-from sleepstager.splits import Split, split_of
+
+# One night of five validation subjects, from the easiest for the model to the hardest one.
+# Training subjects would look too good, because the model has learned them.
+SAMPLES = ("SC4061", "SC4131", "SC4311", "SC4471", "SC4721")
 
 
 def upload_path(directory: Path, job_id: UUID) -> Path:
@@ -26,13 +29,9 @@ def delete_old_uploads(directory: Path, retention: timedelta) -> None:
 
 
 def sample_nights(directory: Path) -> dict[str, Night]:
-    """Sample recordings by name, e.g. SC4061.
-
-    Only validation subjects: the model has learned the training ones, so its result on them
-    would look too good, and the test ones wait for the final evaluation.
-    """
+    """The downloaded sample recordings by name."""
     return {
         night.psg.name[:6]: night
         for night in local_nights(directory)
-        if split_of(night.subject) is Split.VALIDATION
+        if night.psg.name[:6] in SAMPLES
     }

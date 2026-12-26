@@ -52,6 +52,17 @@ def stack(nights: Sequence[NightFeatures]) -> tuple[NDArray[np.float64], Labels]
     return features[scored], labels[scored]
 
 
+def load_split(directory: Path, split: Split) -> list[NightFeatures]:
+    nights = [night for night in local_nights(directory) if split_of(night.subject) is split]
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(load_night, nights))
+
+
+def fit_baseline(train: Sequence[NightFeatures]) -> HistGradientBoostingClassifier:
+    model = HistGradientBoostingClassifier(class_weight="balanced", random_state=0)
+    return model.fit(*stack([night.trimmed() for night in train]))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
@@ -59,23 +70,20 @@ def main() -> None:
     args = parser.parse_args()
 
     # Test subjects are not even loaded here.
-    nights = [n for n in local_nights(args.dir) if split_of(n.subject) is not Split.TEST]
-    with ProcessPoolExecutor(max_workers=4) as pool:
-        loaded = list(pool.map(load_night, nights))
-    train = [n for n in loaded if split_of(n.subject) is Split.TRAIN]
-    validation = [n for n in loaded if split_of(n.subject) is Split.VALIDATION]
+    train = load_split(args.dir, Split.TRAIN)
+    validation = load_split(args.dir, Split.VALIDATION)
     if not train or not validation:
         parser.error(f"not enough recordings in {args.dir}, download them first")
 
     print(f"train: {len(train)} nights, validation: {len(validation)} nights")
 
     trimmed = stack([night.trimmed() for night in train])
-    boosting = HistGradientBoostingClassifier(class_weight="balanced", random_state=0)
+    baseline = fit_baseline(train)
     models = {
         "most frequent": DummyClassifier(strategy="most_frequent").fit(*trimmed),
-        "band powers": boosting.fit(*trimmed),
+        "band powers": baseline,
         # Trained on daytime wake too, like some of the networks, for a fair comparison.
-        "band powers, whole day": clone(boosting).fit(*stack(train)),
+        "band powers, whole day": clone(baseline).fit(*stack(train)),
     }
     for name, model in models.items():
         report = evaluate(

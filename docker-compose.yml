@@ -58,7 +58,7 @@ services:
   worker:
     <<: *app
     command: python -m sleepstager.worker
-    mem_limit: 1g # a 200 MB recording needs about half of it; protects the database
+    mem_limit: 1536m # the longest allowed recording needs about 1 GB; protects the database
     depends_on:
       migrate:
         condition: service_completed_successfully
