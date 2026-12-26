@@ -16,6 +16,7 @@ from sleepstager.stages import Stage
 from sleepstager.summary import summarise
 
 CLASSES = [int(stage) for stage in Stage]
+DEFAULT_RESULTS = Path("results/validation.json")
 
 
 @dataclass(frozen=True)

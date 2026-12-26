@@ -14,11 +14,15 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sleepstager.analysis import save_model
 from sleepstager.dataset import DEFAULT_DIR, Night, local_nights
 from sleepstager.epochs import UNSCORED, Labels, load_epochs, load_labels, sleep_window
-from sleepstager.evaluation import NightPrediction, evaluate, format_report, save_report
+from sleepstager.evaluation import (
+    DEFAULT_RESULTS,
+    NightPrediction,
+    evaluate,
+    format_report,
+    save_report,
+)
 from sleepstager.features import band_powers
 from sleepstager.splits import Split, split_of
-
-DEFAULT_RESULTS = Path("results/validation.json")
 
 
 @dataclass(frozen=True)

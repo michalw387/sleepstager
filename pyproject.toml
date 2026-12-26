@@ -26,6 +26,7 @@ dependencies = [
 
 [dependency-groups]
 dev = ["edfio>=0.4", "httpx>=0.29", "mypy>=2.5", "pytest>=9.2", "ruff>=0.17"]
+train = ["torch>=2.16"]  # only for training, the application runs without it
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -32,7 +32,9 @@ jobs:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: constraints.txt
-      - run: pip install -e . --group dev --constraint constraints.txt
+      - run: >-
+          pip install -e . --group dev --group train --constraint constraints.txt
+          --extra-index-url https://download.pytorch.org/whl/cpu
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
