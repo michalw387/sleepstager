@@ -1,11 +1,30 @@
+x-logging: &logging
+  options:
+    max-size: 10m # otherwise the logs grow until the disk is full
+    max-file: "3"
+
+x-app: &app
+  image: sleepstager
+  pull_policy: never # built once, by the migrate service
+  restart: unless-stopped
+  logging: *logging
+  environment:
+    SLEEPSTAGER_DATABASE_URL: postgresql+psycopg://sleepstager:${POSTGRES_PASSWORD:-sleepstager}@db/sleepstager
+  volumes:
+    - uploads:/app/data/uploads
+    - ./data/sleep-edf:/app/data/sleep-edf:ro
+    - ./models:/app/models:ro
+
 services:
   db:
     image: postgres:18
+    restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: sleepstager
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sleepstager}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5432:5432" # for development; not reachable from other computers
     volumes:
       - db:/var/lib/postgresql
     healthcheck:
@@ -14,5 +33,55 @@ services:
       timeout: 3s
       retries: 10
 
+  migrate:
+    <<: *app
+    build: .
+    pull_policy: build
+    command: alembic upgrade head
+    restart: on-failure
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: uvicorn --factory sleepstager.api:create_app --host 0.0.0.0
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health')"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *app
+    command: python -m sleepstager.worker
+    mem_limit: 1g # a 200 MB recording needs about half of it; protects the database
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    image: sleepstager-web
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${HTTP_PORT:-127.0.0.1:8080}:80"
+      - "${HTTPS_PORT:-127.0.0.1:8443}:443"
+    volumes:
+      - caddy:/data # certificates
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   db:
+  uploads:
+  caddy:

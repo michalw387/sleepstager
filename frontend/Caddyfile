@@ -1,0 +1,32 @@
+# With a domain as the address, Caddy gets and renews an HTTPS certificate by itself.
+{$SITE_ADDRESS} {
+	encode
+	header X-Content-Type-Options nosniff
+
+	# Only starting an analysis is expensive. The page asks for the status every second,
+	# so reading must stay unlimited.
+	rate_limit {
+		zone analyses {
+			match {
+				method POST
+				path /api/*
+			}
+			key {client_ip}
+			window 1m
+			events 10
+			ipv6_prefix 64
+		}
+	}
+
+	@api path /api/* /health
+	reverse_proxy @api api:8000
+
+	root * /srv
+	file_server
+
+	# The same shape as the errors of the API, so the page can show the message.
+	handle_errors 429 {
+		header Content-Type application/json
+		respond `{"detail":"Too many analyses started, try again in a minute"}`
+	}
+}
