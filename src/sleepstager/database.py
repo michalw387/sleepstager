@@ -1,4 +1,4 @@
-"""Database schema. One table holds both the job queue and the results."""
+"""Database schema. One table holds both the job queue and the results, the other the heartbeat."""
 
 from datetime import datetime
 from enum import StrEnum
@@ -39,6 +39,15 @@ class Job(Base):
     error_code: Mapped[str | None] = mapped_column(String(50))
     error_message: Mapped[str | None]
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class Heartbeat(Base):
+    """When the worker last reported that it is running. One row, however many workers there are."""
+
+    __tablename__ = "heartbeat"
+
+    name: Mapped[str] = mapped_column(String(20), primary_key=True)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 def connect(url: str) -> Engine:

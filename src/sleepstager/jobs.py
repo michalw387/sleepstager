@@ -4,12 +4,36 @@ from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import CursorResult, and_, delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from sleepstager.analysis import Analysis
-from sleepstager.database import Job, Status
+from sleepstager.database import Heartbeat, Job, Status
 
 MAX_ATTEMPTS = 2
+LEASE_MARGIN = timedelta(minutes=1)  # on top of the time limit of an analysis
+WORKER = "worker"
+
+
+def record_heartbeat(session: Session) -> None:
+    beat = insert(Heartbeat).values(name=WORKER, seen_at=func.now())
+    session.execute(
+        beat.on_conflict_do_update(
+            index_elements=[Heartbeat.name], set_={"seen_at": beat.excluded.seen_at}
+        )
+    )
+    session.commit()
+
+
+def worker_alive(session: Session, lease: timedelta) -> bool:
+    """Tell if the worker reported within the lease.
+
+    It cannot report during an analysis, so a shorter time would take a busy worker for a dead one.
+    """
+    query = select(Heartbeat.name).where(
+        Heartbeat.name == WORKER, Heartbeat.seen_at >= func.now() - lease
+    )
+    return session.scalar(query) is not None
 
 
 def count_queued(session: Session) -> int:

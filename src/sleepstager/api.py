@@ -20,7 +20,7 @@ from starlette.requests import ClientDisconnect
 
 from sleepstager.analysis import Analysis
 from sleepstager.database import Job, Status, connect
-from sleepstager.jobs import count_queued, delete_job
+from sleepstager.jobs import LEASE_MARGIN, count_queued, delete_job, worker_alive
 from sleepstager.settings import Settings
 from sleepstager.storage import sample_nights, upload_path
 
@@ -191,6 +191,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health")
     def health(session: Db) -> dict[str, str]:
+        """The whole application, for monitoring."""
+        if not worker_alive(session, settings.analysis_timeout + LEASE_MARGIN):
+            raise HTTPException(503, "The worker is not running")
+        return {"status": "ok"}
+
+    # For the container health check. The page must start and stay up without the worker.
+    @app.get("/health/api")
+    def api_health(session: Db) -> dict[str, str]:
         session.execute(text("SELECT 1"))
         return {"status": "ok"}
 

@@ -49,7 +49,7 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health')"
+      test: python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/api')"
       interval: 10s
       timeout: 5s
       retries: 5

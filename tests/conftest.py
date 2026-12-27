@@ -67,7 +67,7 @@ def migrated_engine() -> Iterator[Engine]:
 @pytest.fixture
 def sessions(migrated_engine: Engine) -> sessionmaker[Session]:
     with migrated_engine.begin() as connection:
-        connection.execute(text("TRUNCATE jobs"))
+        connection.execute(text("TRUNCATE jobs, heartbeat"))
     return sessionmaker(migrated_engine)
 
 

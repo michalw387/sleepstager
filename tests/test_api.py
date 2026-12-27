@@ -1,6 +1,7 @@
 import asyncio
 import errno
 from collections.abc import Iterator, MutableMapping
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -9,15 +10,17 @@ import pytest
 from edfio import Edf, EdfAnnotation, EdfSignal
 from fastapi.testclient import TestClient
 from numpy import zeros
+from sqlalchemy import func, update
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.requests import Request
 
 from conftest import write_edf
 from sleepstager import api
 from sleepstager.api import create_app
+from sleepstager.database import Heartbeat
 from sleepstager.jobs import count_queued
 from sleepstager.settings import Settings
-from sleepstager.worker import run_once
+from sleepstager.worker import beat, run_once
 
 
 @pytest.fixture
@@ -145,10 +148,37 @@ def test_unknown_analysis(client: TestClient) -> None:
     assert client.get("/api/analyses/not-an-id").status_code == 422
 
 
-def test_health(client: TestClient, settings: Settings) -> None:
+def test_health(client: TestClient, sessions: sessionmaker[Session], settings: Settings) -> None:
+    beat(sessions)
     assert client.get("/health").json() == {"status": "ok"}
-    settings.database_url = "postgresql+psycopg://nobody@127.0.0.1:1/none"
-    assert TestClient(create_app(settings)).get("/health").status_code == 503
+    settings.database_url = "postgresql+psycopg://nobody@127.0.0.1:1/nothing"
+    broken = TestClient(create_app(settings))
+    assert broken.get("/health").status_code == 503
+    assert broken.get("/health/api").status_code == 503
+
+
+def test_health_reports_a_worker_that_never_started(client: TestClient) -> None:
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "The worker is not running"}
+    assert client.get("/health/api").json() == {"status": "ok"}
+
+
+def test_health_reports_a_stopped_worker_until_it_is_back(
+    client: TestClient, sessions: sessionmaker[Session], settings: Settings
+) -> None:
+    def last_seen(ago: timedelta) -> None:
+        with sessions() as session:
+            session.execute(update(Heartbeat).values(seen_at=func.now() - ago))
+            session.commit()
+
+    beat(sessions)
+    last_seen(settings.analysis_timeout)  # busy with a long analysis, not dead
+    assert client.get("/health").status_code == 200
+    last_seen(settings.analysis_timeout + timedelta(minutes=2))
+    assert client.get("/health").status_code == 503
+    beat(sessions)
+    assert client.get("/health").status_code == 200
 
 
 def test_full_disk_is_explained(

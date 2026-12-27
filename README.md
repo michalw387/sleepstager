@@ -126,7 +126,7 @@ curl -i http://localhost:8080/health
 |---|---|---|
 | `/health` returns 502 | The API is down | Read `docker compose logs --tail 50 api`, then `docker compose up -d --wait` |
 | `/health` returns 503, "The database is unavailable" | PostgreSQL is down | Read `docker compose logs --tail 50 db`, then `docker compose up -d --wait` |
-| Analyses stay `queued`, `/health` is fine | The worker is down | Read `docker compose logs --tail 50 worker`, then `docker compose up -d --wait`. Waiting jobs are finished after the restart |
+| `/health` returns 503, "The worker is not running", and analyses stay `queued` | The worker is down. `/health` notices it after 3 minutes, because a busy worker can be silent that long | Read `docker compose logs --tail 50 worker`, then `docker compose up -d --wait`. Waiting jobs are finished after the restart |
 | `worker` keeps `Restarting` | It cannot start, for example the model file is missing | The reason is in its log. Restore the model with `git checkout models` |
 | Uploads end with 507, "no space left" | The disk is full | Find what takes space with `df -h` and `docker system df`. Old build layers are usually the largest, `docker builder prune` removes them |
 
