@@ -9,7 +9,7 @@ export type View =
   | { state: 'empty'; notice?: string }
   | { state: 'sending'; what: string }
   | { state: 'waiting'; job: Job }
-  | { state: 'done'; job: Job }
+  | { state: 'done'; job: Job; problem?: string }
   | { state: 'error'; message: string }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -57,13 +57,21 @@ export function useAnalysis(source: Source, pollMs = POLL_MS) {
 
   const remove = useCallback(
     async (id: string) => {
+      const controller = current.current
+      const showProblem = (problem?: string) =>
+        setView((shown) => (shown.state === 'done' ? { ...shown, problem } : shown))
+      showProblem(undefined)
+      let problem: string | null = null
       try {
         await source.remove(id)
-        setView({ state: 'empty', notice: 'The result was deleted.' })
       } catch (error) {
-        const message = error instanceof SourceError ? error.message : 'Something went wrong.'
-        setView({ state: 'error', message })
+        // 404 means that the result has expired in the meantime, so there is nothing left to delete.
+        if (!(error instanceof SourceError)) problem = 'Something went wrong.'
+        else if (error.status !== 404) problem = error.message
       }
+      if (current.current !== controller) return // another analysis was opened in the meantime
+      if (problem === null) setView({ state: 'empty', notice: 'The result was deleted.' })
+      else showProblem(`The result was not deleted. ${problem}`)
     },
     [source],
   )

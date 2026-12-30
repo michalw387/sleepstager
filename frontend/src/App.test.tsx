@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
@@ -82,6 +82,44 @@ test('the result can be deleted', async () => {
   await screen.findByText('The result was deleted.')
   expect(source.remove).toHaveBeenCalledWith('job-1')
   expect(window.location.search).toBe('')
+})
+
+test('a slow deletion does not replace the analysis opened in the meantime', async () => {
+  let finishDeleting = () => {}
+  const remove = () => new Promise<void>((resolve) => (finishDeleting = resolve))
+  const startSample = vi
+    .fn()
+    .mockResolvedValue(jobOf({ id: 'job-2', status: 'done', sample: 'SC4061', result }))
+  show(sourceOf({ remove, startSample }))
+  await upload()
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete the result' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Person 6, night 1' }))
+  await waitFor(() => expect(window.location.search).toBe('?analysis=job-2'))
+  await act(async () => finishDeleting())
+  screen.getByText('The night in numbers')
+  expect(screen.queryByText('The result was deleted.')).toBeNull()
+  expect(window.location.search).toBe('?analysis=job-2')
+})
+
+test('a failed deletion keeps the result and can be repeated', async () => {
+  const remove = vi
+    .fn()
+    .mockRejectedValueOnce(new SourceError('offline'))
+    .mockResolvedValue(undefined)
+  show(sourceOf({ remove }))
+  await upload()
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete the result' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('The result was not deleted. offline')
+  screen.getByText('The night in numbers')
+  await userEvent.click(screen.getByRole('button', { name: 'Delete the result' }))
+  await screen.findByText('The result was deleted.')
+})
+
+test('deleting a result that has already expired counts as deleted', async () => {
+  show(sourceOf({ remove: vi.fn().mockRejectedValue(new SourceError('It has expired.', 404)) }))
+  await upload()
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete the result' }))
+  await screen.findByText('The result was deleted.')
 })
 
 test('the slider reads a single epoch', async () => {

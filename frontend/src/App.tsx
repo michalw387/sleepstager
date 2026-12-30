@@ -138,6 +138,11 @@ export function App({ source, pollMs }: { source: Source; pollMs?: number }) {
                 </button>
               )}
             </div>
+            {view.problem && (
+              <p className="message error" role="alert">
+                {view.problem}
+              </p>
+            )}
           </>
         )}
       </main>
