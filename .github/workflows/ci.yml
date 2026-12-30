@@ -84,6 +84,30 @@ jobs:
             sleep 1
           done
           exit 1
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: The worker analyses a recording with the published model
+        run: |
+          pip install --quiet edfio numpy --constraint constraints.txt
+          python - <<'END'
+          import numpy as np
+          from edfio import Edf, EdfSignal
+          noise = np.random.default_rng(0).normal(scale=20, size=60 * 30 * 100)
+          signal = EdfSignal(noise, 100, label="EEG Fpz-Cz", physical_dimension="uV")
+          Edf([signal]).write("/tmp/night.edf")
+          END
+          id=$(curl --fail --silent --show-error --data-binary @/tmp/night.edf \
+            http://127.0.0.1:8080/api/analyses | jq --raw-output .id)
+          for i in $(seq 60); do
+            job=$(curl --silent http://127.0.0.1:8080/api/analyses/$id)
+            case $(echo "$job" | jq --raw-output .status) in
+              done) test "$(echo "$job" | jq '.result.stages | length')" = 60 && exit 0 || exit 1 ;;
+              failed) echo "$job"; exit 1 ;;
+            esac
+            sleep 1
+          done
+          exit 1
       - name: Too many analyses from one address are refused
         run: |
           for i in $(seq 11); do

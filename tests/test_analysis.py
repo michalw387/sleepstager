@@ -4,8 +4,9 @@ import numpy as np
 import pytest
 
 from conftest import write_edf
-from sleepstager.analysis import MIN_EPOCHS, analyse, fill_unscored
-from sleepstager.epochs import UNSCORED, RecordingError
+from sleepstager.analysis import MIN_EPOCHS, analyse, fill_unscored, stage_probabilities
+from sleepstager.epochs import EPOCH_SAMPLES, SAMPLE_RATE, UNSCORED, RecordingError
+from sleepstager.settings import Settings
 from sleepstager.stages import Stage
 
 
@@ -15,6 +16,15 @@ def test_every_epoch_gets_a_stage_and_a_confidence(tmp_path: Path, model_path: P
     assert set(analysis.stages) <= {stage.name for stage in Stage}
     assert all(1 / len(Stage) <= value <= 1 for value in analysis.confidence)
     assert analysis.expert is None
+
+
+def test_published_model_takes_slow_waves_for_deep_sleep() -> None:
+    seconds = np.arange(MIN_EPOCHS * EPOCH_SAMPLES) / SAMPLE_RATE
+    noise = np.random.default_rng(0).normal(scale=5, size=len(seconds))
+    signal = (75 * np.sin(2 * np.pi * seconds) + noise).astype(np.float32)
+    epochs = signal.reshape(MIN_EPOCHS, EPOCH_SAMPLES)
+    stages = stage_probabilities(epochs, Settings().model_path).argmax(axis=1)
+    assert np.mean(stages == Stage.N3) > 0.8
 
 
 def test_corrupted_file_is_rejected(tmp_path: Path, model_path: Path) -> None:
