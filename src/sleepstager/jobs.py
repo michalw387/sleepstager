@@ -90,6 +90,12 @@ def _close(session: Session, job: Job, **values: object) -> bool:
     return result.rowcount == 1
 
 
+def finished_uploads(session: Session) -> list[UUID]:
+    """Uploaded recordings that nobody needs any more."""
+    query = select(Job.id).where(Job.status.in_([Status.DONE, Status.FAILED]), Job.sample.is_(None))
+    return list(session.scalars(query))
+
+
 def delete_job(session: Session, job_id: UUID) -> bool:
     result = session.execute(delete(Job).where(Job.id == job_id))
     session.commit()

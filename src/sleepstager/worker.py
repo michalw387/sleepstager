@@ -15,7 +15,15 @@ from sqlalchemy.orm import Session, sessionmaker
 from sleepstager.analysis import Analysis, analyse
 from sleepstager.database import Job, connect
 from sleepstager.epochs import RecordingError
-from sleepstager.jobs import LEASE_MARGIN, claim, delete_expired, fail, finish, record_heartbeat
+from sleepstager.jobs import (
+    LEASE_MARGIN,
+    claim,
+    delete_expired,
+    fail,
+    finish,
+    finished_uploads,
+    record_heartbeat,
+)
 from sleepstager.settings import Settings
 from sleepstager.storage import delete_old_uploads, sample_nights, upload_path
 
@@ -86,6 +94,9 @@ def run_once(sessions: sessionmaker[Session], settings: Settings) -> bool:
 
 def clean_up(sessions: sessionmaker[Session], settings: Settings) -> None:
     with sessions() as session:
+        # Usually the file is already gone. It stays when the worker died during the analysis.
+        for job_id in finished_uploads(session):
+            upload_path(settings.upload_dir, job_id).unlink(missing_ok=True)
         deleted = delete_expired(session, settings.retention)
     delete_old_uploads(settings.upload_dir, settings.retention)
     if deleted:

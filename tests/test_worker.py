@@ -1,6 +1,6 @@
 import os
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from conftest import write_edf
 from sleepstager.database import Job, Status
+from sleepstager.jobs import MAX_ATTEMPTS, claim
 from sleepstager.settings import Settings
 from sleepstager.storage import upload_path
 from sleepstager.worker import clean_up, run_isolated, run_once
@@ -69,6 +70,23 @@ def test_process_over_the_time_limit_is_killed() -> None:
     with pytest.raises(TimeoutError):
         run_isolated(timedelta(seconds=0.5), time.sleep, 30)
     assert time.monotonic() - start < 10
+
+
+def test_file_of_an_interrupted_analysis_is_deleted(
+    sessions: sessionmaker[Session], settings: Settings
+) -> None:
+    lost = upload(sessions, settings, b"the worker died twice while analysing it")
+    waiting = upload(sessions, settings, b"still in the queue")
+    with sessions() as session:
+        job = session.get_one(Job, lost.id)
+        job.status, job.attempts = Status.RUNNING, MAX_ATTEMPTS
+        job.started_at = datetime.now(UTC) - timedelta(hours=1)
+        session.commit()
+        claimed = claim(session, timedelta(minutes=3))
+        assert claimed is not None and claimed.id == waiting.id
+    clean_up(sessions, settings)
+    assert reload(sessions, lost).error_code == "interrupted"
+    assert list(settings.upload_dir.iterdir()) == [upload_path(settings.upload_dir, waiting.id)]
 
 
 def test_cleaning_removes_only_old_files(
