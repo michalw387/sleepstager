@@ -16,6 +16,8 @@ EPOCH_SAMPLES = SAMPLE_RATE * EPOCH_SECONDS
 UNSCORED = -1
 WAKE_MARGIN = 60  # epochs, i.e. 30 minutes
 MAX_HOURS = 48  # keeps memory use bounded
+# The spellings MNE converts correctly. The two in the middle are "µV" in Latin-1 and Shift JIS.
+KNOWN_UNITS = {b"uV", b"\xb5V", b"\x83\xcaV", b"mV", b"V"}
 
 type Signal = NDArray[np.float32]
 type Labels = NDArray[np.int8]
@@ -33,6 +35,19 @@ class RecordingError(ValueError):
         return self.message
 
 
+def read_unit(path: Path) -> bytes:
+    """Read the unit of the EEG channel from the EDF header.
+
+    The header has 256 bytes about the file, then one block per field with an entry for every
+    channel: 16 bytes for the name, 80 for the sensor, 8 for the unit.
+    """
+    with path.open("rb") as file:
+        channels = int(file.read(256)[252:])
+        names = [file.read(16).strip() for _ in range(channels)]
+        file.seek(256 + channels * (16 + 80) + names.index(CHANNEL.encode()) * 8)
+        return file.read(8).strip()
+
+
 def load_epochs(path: Path) -> Signal:
     """Read the EEG channel in microvolts, shaped (epochs, samples)."""
     try:
@@ -46,6 +61,13 @@ def load_epochs(path: Path) -> Signal:
         raise RecordingError(
             "unsupported_sample_rate",
             f"The {CHANNEL!r} channel must be sampled at {SAMPLE_RATE} Hz, not {rate:g} Hz",
+        )
+    # MNE takes any other unit for volts, without a warning. The signal would be a million times
+    # too strong, and the model would confidently call the whole night wake.
+    if read_unit(path) not in KNOWN_UNITS:
+        raise RecordingError(
+            "unsupported_unit",
+            f"The {CHANNEL!r} channel must be in microvolts, millivolts or volts",
         )
     if raw.n_times > MAX_HOURS * 3600 * SAMPLE_RATE:
         raise RecordingError("too_long", f"The recording is longer than {MAX_HOURS} hours")

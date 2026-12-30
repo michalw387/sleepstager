@@ -1,10 +1,16 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
+from edfio import Edf, EdfSignal
 
 from sleepstager.epochs import (
+    CHANNEL,
     EPOCH_SAMPLES,
+    SAMPLE_RATE,
     UNSCORED,
     label_epochs,
+    load_epochs,
     sleep_window,
     split_epochs,
 )
@@ -16,6 +22,21 @@ def test_incomplete_last_epoch_is_dropped() -> None:
     epochs = split_epochs(signal)
     assert epochs.shape == (2, EPOCH_SAMPLES)
     assert epochs[1, 0] == EPOCH_SAMPLES
+
+
+@pytest.mark.parametrize(("unit", "per_microvolt"), [("uV", 1), ("mV", 1e-3), ("V", 1e-6)])
+def test_signal_is_converted_to_microvolts(tmp_path: Path, unit: str, per_microvolt: float) -> None:
+    wave = 10_000 * np.sin(np.arange(2 * EPOCH_SAMPLES) / 50)
+    limit = 20_000 * per_microvolt
+    signal = EdfSignal(
+        wave * per_microvolt,
+        SAMPLE_RATE,
+        label=CHANNEL,
+        physical_dimension=unit,
+        physical_range=(-limit, limit),
+    )
+    Edf([signal]).write(tmp_path / "a.edf")
+    assert load_epochs(tmp_path / "a.edf").ravel() == pytest.approx(wave, abs=1)
 
 
 def test_annotations_are_expanded_to_epochs() -> None:

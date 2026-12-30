@@ -23,12 +23,16 @@ torch.set_num_threads(4)
 
 
 def write_edf(
-    path: Path, epochs: int = 60, channel: str = CHANNEL, sample_rate: int = SAMPLE_RATE
+    path: Path,
+    epochs: int = 60,
+    channel: str = CHANNEL,
+    sample_rate: int = SAMPLE_RATE,
+    unit: str = "uV",
 ) -> Path:
     """Write a recording of noise that is long enough to be analysed."""
     samples = epochs * EPOCH_SAMPLES * sample_rate // SAMPLE_RATE
     noise = np.random.default_rng(0).normal(scale=20, size=samples)
-    Edf([EdfSignal(noise, sample_rate, label=channel, physical_dimension="uV")]).write(path)
+    Edf([EdfSignal(noise, sample_rate, label=channel, physical_dimension=unit)]).write(path)
     return path
 
 

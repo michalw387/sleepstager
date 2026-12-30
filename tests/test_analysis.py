@@ -46,6 +46,13 @@ def test_other_sample_rate_is_rejected(tmp_path: Path, model_path: Path) -> None
     assert error.value.code == "unsupported_sample_rate"
 
 
+@pytest.mark.parametrize("unit", ["", "UV", "nV"])
+def test_unknown_unit_is_rejected(tmp_path: Path, model_path: Path, unit: str) -> None:
+    with pytest.raises(RecordingError, match="microvolts") as error:
+        analyse(write_edf(tmp_path / "a.edf", unit=unit), model_path)
+    assert error.value.code == "unsupported_unit"
+
+
 def test_short_recording_is_rejected(tmp_path: Path, model_path: Path) -> None:
     with pytest.raises(RecordingError) as error:
         analyse(write_edf(tmp_path / "a.edf", epochs=MIN_EPOCHS - 1), model_path)
